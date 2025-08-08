@@ -1,0 +1,13 @@
+rule "Parse Sudo Commands"
+when
+    // Condition: The message must contain "sudo: "
+    contains(to_string($message.message), "sudo: ")
+then
+    // Action 1: Extract fields using a Grok pattern
+    let pattern = "%{USER:user}\\s*:\\s*TTY=%{NOTSPACE:tty}\\s*;\\s*PWD=%{PATH:pwd}\\s*;\\s*USER=%{USER:sudo_user}\\s*;\\s*COMMAND=%{GREEDYDATA:command}";
+    let grok_result = grok(pattern: pattern, value: to_string($message.message));
+    set_fields(grok_result);
+
+    // Action 2: Add a custom field to categorize the event
+    set_field("event_action", "sudo_command");
+end

@@ -1,0 +1,17 @@
+rule "Parse SSH Pre-Authentication Failures"
+when
+    // This condition is now more accurate, removing the "sshd[" check.
+    has_field("message") &&
+    contains(to_string($message.message), "Connection closed by") &&
+    contains(to_string($message.message), "[preauth]")
+then
+    // Extract the raw user info, source IP, and port
+    let pattern = "Connection closed by %{GREEDYDATA:ssh_raw_user} %{IP:source_ip} port %{INT:source_port} \\[%{WORD:ssh_auth_stage}\\]";
+    let grok_result = grok(pattern: pattern, value: to_string($message.message), only_named_captures: true);
+    set_fields(grok_result);
+
+    // Add our standard category fields
+    set_field("event_action", "ssh_login");
+    set_field("event_outcome", "failure");
+    set_field("failure_reason", "preauth_disconnect");
+end

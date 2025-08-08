@@ -1,0 +1,27 @@
+rule "Parse pfSense filterlog messages"
+when
+    has_field("message") &&
+    contains(to_string($message.message), "filterlog")
+then
+    let message_only = regex_replace("^.*filterlog\\[\\d+\\]: ", to_string($message.message), "");
+
+    let columns = [
+        "rule_number", "sub_rule_number", "anchor", "tracker_id", "interface",
+        "reason", "action", "direction", "ip_version", "tos", "ttl", "packet_id",
+        "offset", "flags", "protocol_id", "protocol", "packet_length",
+        "source_ip", "destination_ip", "source_port", "destination_port", "data_length"
+    ];
+
+    // Corrected the argument order in the join() function.
+    // The list of elements comes first, then the separator.
+    let parsed_data = csv_to_map(
+        value: message_only,
+        fieldNames: join(columns, ","),
+        separator: ","
+    );
+
+    set_fields(parsed_data);
+    
+    set_field("event_action", "firewall_traffic");
+    set_field("event_outcome", to_string($message.action));
+end
